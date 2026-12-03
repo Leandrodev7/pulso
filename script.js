@@ -173,8 +173,29 @@ function lerCotacao(item) {
     max,
     min,
     dataCotacao,
-    desatualizada: idade < -5 * 60 * 1000 || idade > IDADE_MAXIMA_COTACAO,
+    desatualizada:
+      !dataCotacao ||
+      !Number.isFinite(dataCotacao.getTime()) ||
+      idade < -5 * 60 * 1000 ||
+      idade > IDADE_MAXIMA_COTACAO,
   };
+}
+
+function formatarHorarioCotacao(data) {
+  if (!(data instanceof Date) || !Number.isFinite(data.getTime())) {
+    return "horário indisponível";
+  }
+  return data.toLocaleTimeString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function marcarCotacoesDesatualizadas() {
+  Object.values(estado.cotacoes).forEach((cotacao) => {
+    cotacao.desatualizada = true;
+  });
 }
 
 async function buscarJSON(url, tempoLimite = 10000) {
@@ -233,27 +254,41 @@ async function carregarCotacoes() {
 
     renderizarCards();
     converter();
-    const agora = new Date();
+
     const ausentes = Object.keys(MOEDAS).filter(
       (sigla) => !cotacoesValidas.has(sigla)
     );
-    if (el.erroBanner) el.erroBanner.hidden = ausentes.length === 0;
-    if (el.erroMsg && ausentes.length > 0) {
-      el.erroMsg.textContent = `Não foi possível atualizar as cotações de ${ausentes.join(", ")}.`;
+    const antigas = Object.keys(MOEDAS).filter(
+      (sigla) => estado.cotacoes[sigla]?.desatualizada
+    );
+    const problemas = [...new Set([...ausentes, ...antigas])];
+
+    if (el.erroBanner) el.erroBanner.hidden = problemas.length === 0;
+    if (el.erroMsg && problemas.length > 0) {
+      el.erroMsg.textContent =
+        `Dados indisponíveis ou desatualizados para: ${problemas.join(", ")}. Não use esses valores como cotação atual.`;
     }
     if (el.statusSyncTime) {
-      el.statusSyncTime.textContent = `Atualizado às ${agora.toLocaleTimeString("pt-BR")}`;
+      const agora = new Date();
+      el.statusSyncTime.textContent =
+        problemas.length > 0
+          ? `Consulta parcial às ${agora.toLocaleTimeString("pt-BR")}`
+          : `Consulta concluída às ${agora.toLocaleTimeString("pt-BR")}`;
     }
   } catch (erro) {
     if (id !== estado.idCotacoes) return;
     console.error("Falha ao carregar cotações:", erro);
+    marcarCotacoesDesatualizadas();
+    renderizarCards();
+    converter();
     if (el.erroBanner) el.erroBanner.hidden = false;
     if (el.erroMsg) {
-      el.erroMsg.textContent =
-        "Não foi possível sincronizar com a AwesomeAPI. Verifique sua conexão.";
+      el.erroMsg.textContent = estado.cotacoes && Object.keys(estado.cotacoes).length
+        ? "Falha ao consultar a AwesomeAPI. Os últimos valores foram mantidos apenas como referência desatualizada."
+        : "Não foi possível obter cotações da AwesomeAPI. Verifique a conexão e tente novamente.";
     }
     if (el.statusSyncTime) {
-      el.statusSyncTime.textContent = "Falha na sincronização recente";
+      el.statusSyncTime.textContent = "Falha na consulta. Cotações não verificadas.";
     }
   } finally {
     if (id === estado.idCotacoes) {
@@ -293,6 +328,7 @@ function renderizarCards() {
       <span class="moeda-valor">${fmtBRL.format(c.valor)}</span>
       <span class="moeda-faixa">Mín. ${fmtBRL.format(c.min)} · Máx. ${fmtBRL.format(c.max)}</span>
       <span class="moeda-var ${isUp ? "" : "desce"}">${isUp ? "▲ +" : "▼ "}${c.variacao.toFixed(2)}%</span>
+      <span class="moeda-status ${c.desatualizada ? "desatualizada" : ""}">${c.desatualizada ? "Cotação desatualizada" : `Atualizada às ${formatarHorarioCotacao(c.dataCotacao)}`}</span>
     `;
 
     btn.addEventListener("click", () => {
@@ -583,15 +619,26 @@ function converter() {
     el.rateInverse.textContent = `1 ${para} = ${taxaInversa < 0.01 ? taxaInversa.toFixed(6) : taxaInversa.toFixed(4)} ${de}`;
   }
 
-  const velha = [de, para].some(
-    (s) => s !== "BRL" && estado.cotacoes[s]?.desatualizada
-  );
+  const moedasComCotacao = [de, para].filter((sigla) => sigla !== "BRL");
+  const cotacoesUsadas = moedasComCotacao
+    .map((sigla) => estado.cotacoes[sigla])
+    .filter(Boolean);
+  const velha = cotacoesUsadas.some((cotacao) => cotacao.desatualizada);
+
   if (el.statusCotacaoVelha) {
-    if (velha) {
-      el.statusCotacaoVelha.textContent = "Atenção: cotação desatualizada";
+    if (moedasComCotacao.length === 0) {
+      el.statusCotacaoVelha.textContent = "Conversão entre valores em reais.";
+      el.statusCotacaoVelha.className = "status-cotacao-ativa";
+    } else if (velha || cotacoesUsadas.length !== moedasComCotacao.length) {
+      el.statusCotacaoVelha.textContent =
+        "Atenção: resultado baseado em cotação desatualizada ou indisponível. Atualize antes de usar.";
       el.statusCotacaoVelha.className = "status-cotacao-alerta";
     } else {
-      el.statusCotacaoVelha.textContent = "Cotação ativa e verificada";
+      const dataMaisAntiga = new Date(
+        Math.min(...cotacoesUsadas.map((cotacao) => cotacao.dataCotacao.getTime()))
+      );
+      el.statusCotacaoVelha.textContent =
+        `Referência da AwesomeAPI às ${formatarHorarioCotacao(dataMaisAntiga)}. Não representa preço de execução.`;
       el.statusCotacaoVelha.className = "status-cotacao-ativa";
     }
   }
