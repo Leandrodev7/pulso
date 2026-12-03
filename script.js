@@ -603,6 +603,11 @@ function converter() {
 
   if (!taxaDe || !taxaPara) {
     el.convResultBox.textContent = "Aguardando cotações...";
+    if (el.statusCotacaoVelha) {
+      el.statusCotacaoVelha.textContent =
+        "Sem cotação válida disponível. Atualize os dados antes de converter.";
+      el.statusCotacaoVelha.className = "status-cotacao-alerta";
+    }
     return;
   }
 
