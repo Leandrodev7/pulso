@@ -1639,6 +1639,17 @@ button, input, select {
   color: var(--baixa);
 }
 
+.moeda-status {
+  grid-column: 1 / -1;
+  color: var(--texto-suave);
+  font-size: 0.68rem;
+}
+
+.moeda-status.desatualizada {
+  color: var(--baixa);
+  font-weight: 700;
+}
+
 .esqueleto {
   height: 5.2rem;
   border: 1px solid var(--borda-suave);
