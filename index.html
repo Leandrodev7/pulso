@@ -20,7 +20,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self'; font-src 'self'; connect-src 'self' https://economia.awesomeapi.com.br; upgrade-insecure-requests"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https://economia.awesomeapi.com.br; upgrade-insecure-requests"
     />
     <link
       rel="icon"
@@ -258,6 +258,9 @@
           <output class="resultado" id="resultado" for="valor de para">
             Aguardando cotações...
           </output>
+          <p id="status-cotacao-velha" class="status-cotacao-alerta" role="status" aria-live="polite">
+            Aguardando confirmação da cotação.
+          </p>
         </section>
       </div>
     </main>
